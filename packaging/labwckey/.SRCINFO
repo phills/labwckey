@@ -14,6 +14,6 @@ pkgbase = labwckey
 	depends = gtk3
 	optdepends = labwc: reload the compositor after saving
 	source = labwckey-0.1.0.tar.gz::https://github.com/phills/labwckey/archive/v0.1.0.tar.gz
-	sha256sums = 5091033e798ec776ed139fe26174ddd8259fb9e4972a6e3921ab8aa1bece0653
+	sha256sums = 6e01c0fe447e34a633483abccdf57d58b1f9233fa7eae99cbf7e696b0ce9e37a
 
 pkgname = labwckey

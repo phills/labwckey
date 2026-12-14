@@ -1,6 +1,6 @@
 pkgbase = labwckey-git
 	pkgdesc = Graphical keybind editor for the labwc Wayland compositor (git)
-	pkgver = 0.1.0
+	pkgver = 0.1.0.r0.g2f4b628
 	pkgrel = 1
 	url = https://github.com/phills/labwckey
 	arch = any

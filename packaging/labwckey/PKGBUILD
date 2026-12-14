@@ -10,7 +10,7 @@ depends=('python' 'python-gobject' 'gtk3')
 makedepends=('python-build' 'python-installer' 'python-wheel' 'python-setuptools')
 optdepends=('labwc: reload the compositor after saving')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('5091033e798ec776ed139fe26174ddd8259fb9e4972a6e3921ab8aa1bece0653')
+sha256sums=('6e01c0fe447e34a633483abccdf57d58b1f9233fa7eae99cbf7e696b0ce9e37a')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
