@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+*.bak-*
+PKGBUILD.orig
+pkg/
+*.tar.gz
+!docs/*.png

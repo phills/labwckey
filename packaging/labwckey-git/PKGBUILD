@@ -1,0 +1,42 @@
+# Maintainer: labwckey contributors
+pkgname=labwckey-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Graphical keybind editor for the labwc Wayland compositor (git)"
+arch=('any')
+url="https://github.com/phills/labwckey"
+license=('MIT')
+depends=('python' 'python-gobject' 'gtk3')
+makedepends=('git' 'python-build' 'python-installer' 'python-wheel' 'python-setuptools')
+optdepends=('labwc: reload the compositor after saving')
+checkdepends=('xvfb-run')
+provides=('labwckey')
+conflicts=('labwckey')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/$pkgname"
+  git describe --long --tags --abbrev=7 2>/dev/null \
+    | sed 's/^v//; s/\([^-]*-g\)/r\1/; s/-/./g' \
+    || printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+  cd "$srcdir/$pkgname"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$srcdir/$pkgname"
+  python -m unittest discover -s tests
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 data/labwckey.desktop "$pkgdir/usr/share/applications/labwckey.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 docs/screenshot.png "$pkgdir/usr/share/doc/$pkgname/screenshot.png"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

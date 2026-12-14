@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=labwc Keybinds
+GenericName=Keyboard Shortcut Editor
+Comment=Edit the keybindings of the labwc Wayland compositor
+Exec=labwckey
+Icon=preferences-desktop-keyboard
+Terminal=false
+Categories=Settings;DesktopSettings;GTK;
+Keywords=labwc;keybind;hotkey;shortcut;keyboard;rc.xml;
+StartupNotify=true
