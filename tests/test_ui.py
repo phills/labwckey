@@ -144,6 +144,26 @@ class UiTest(unittest.TestCase):
         self.app.remove_selected()
         self.assertEqual(self.rows(), before - 1)
 
+    def test_apply_base_config_replaces_the_rows_and_backs_up(self):
+        source = os.path.join(self.tmpdir, "rc.xml.all")
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write('<labwc_config><keyboard>'
+                     '<keybind key="W-q"><action name="Close" /></keybind>'
+                     '</keyboard></labwc_config>\n')
+        self.assertTrue(self.app._apply_base_config(source))
+        self.assertEqual([kb.key for kb in self.app.config.keybinds], ["W-q"])
+        self.assertEqual(self.rows(), len(self.app.config.items))
+        self.assertTrue(os.path.exists(self.path + ".bak"))
+        self.assertIn("Copied", self.app.status_label.get_text())
+        self.assertIn("rc.xml.bak", self.app.status_label.get_text())
+
+    def test_apply_base_config_reports_a_bad_source(self):
+        errors = []
+        self.app._error = lambda title, message: errors.append(title)
+        self.assertFalse(self.app._apply_base_config(
+            os.path.join(self.tmpdir, "does-not-exist.xml")))
+        self.assertEqual(len(errors), 1)
+
     def test_filter_keeps_matching_keybinds(self):
         self.app.search.set_text("Return")
         self.app._apply_filter()

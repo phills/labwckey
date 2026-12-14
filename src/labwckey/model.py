@@ -17,7 +17,7 @@ import subprocess
 import time
 from xml.dom import Node, minidom
 
-from . import keys
+from . import __version__, keys
 from .actions_gen import ACTIONS
 from .defaults import DEFAULT_KEYBINDS
 
@@ -505,6 +505,155 @@ class Config:
         except (OSError, subprocess.SubprocessError):
             pass
         return None
+
+
+#: Where distributions install labwc's shipped configs.  Most useful first:
+#: rc.xml.all is the fully commented reference config, rc.xml is the short
+#: example that ships next to it.  The other two paths cover distros that
+#: install the config as a system-wide default instead.
+BASE_CONFIG_CANDIDATES = (
+    "/usr/share/doc/labwc/rc.xml.all",
+    "/usr/share/doc/labwc/rc.xml",
+    "/usr/share/labwc/rc.xml",
+    "/etc/xdg/labwc/rc.xml",
+)
+
+#: First line of the comment install_base_config() writes.  Kept stable so a
+#: copied file can be recognised later by read_provenance().
+PROVENANCE_PREFIX = "Base config copied by labwckey"
+
+
+def base_config_candidates():
+    """Every labwc base config installed on this system, in preference order."""
+    return [path for path in BASE_CONFIG_CANDIDATES if os.path.isfile(path)]
+
+
+def find_base_config():
+    """The base config `--copy-base` would use, or None if none is installed."""
+    for path in BASE_CONFIG_CANDIDATES:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def read_base_config(path):
+    """Load a candidate base config, raising ValueError with the reason why not.
+
+    Both the CLI and the GUI call this before writing anything, so a broken or
+    keyboard-less file is reported instead of being copied into place.
+    """
+    try:
+        return Config().load(path)
+    except Exception as exc:
+        raise ValueError("%s is not a usable labwc config: %s" % (path, exc))
+
+
+def labwc_version():
+    """`labwc --version` output, or "unknown" when it is not installed."""
+    try:
+        out = subprocess.run(["labwc", "--version"], capture_output=True,
+                             text=True, timeout=3).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    if not out:
+        return "unknown"
+    # "labwc 0.20.3 (+xwayland +nls ...) wlroots-0.20.2" -> "labwc 0.20.3"
+    parts = out.split()
+    if len(parts) >= 2 and parts[0] == "labwc":
+        return "%s %s" % (parts[0], parts[1])
+    return out
+
+
+def base_config_provenance(source, backup=None):
+    """An XML comment recording where a copied base config came from.
+
+    Provenance is the difference between "I have no idea what this file is"
+    and "this is the stock config from labwc 0.20.3, copied on Tuesday, and my
+    old file is next to it".  Comments are invisible to labwc, and because
+    Config only rewrites <keyboard> the note survives later saves.
+    """
+    lines = [
+        "%s %s on %s" % (PROVENANCE_PREFIX, __version__,
+                         time.strftime("%Y-%m-%dT%H:%M:%S%z")),
+        "Source: %s" % source,
+        "labwc: %s" % labwc_version(),
+    ]
+    if backup:
+        lines.append("Previous file kept as: %s" % backup)
+    return "<!--\n" + "".join("  %s\n" % line for line in lines) + "-->\n"
+
+
+def _prepend_comment(text, comment):
+    """Put `comment` after the XML declaration (or at the very top)."""
+    match = re.match(r"\s*<\?xml[^>]*\?>\s*\n?", text)
+    if match:
+        return text[:match.end()] + comment + text[match.end():]
+    return comment + text
+
+
+def read_provenance(path):
+    """The provenance comment in `path`, or None when it was not copied by us."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            head = fh.read(4096)
+    except OSError:
+        return None
+    start = head.find("<!--")
+    if start == -1:
+        return None
+    end = head.find("-->", start)
+    if end == -1:
+        return None
+    block = head[start:end + 3]
+    return block if PROVENANCE_PREFIX in block else None
+
+
+def install_base_config(dest, source=None, backup=True, provenance=True):
+    """Replace `dest` with a copy of labwc's shipped base config.
+
+    The file that is already there is kept as <dest>.bak first - the same
+    rolling backup Config.save() writes - and the new file is written to a
+    temporary name and renamed into place, so an interrupted copy can never
+    leave a truncated rc.xml behind.
+
+    Returns (source, backup_path).  backup_path is None when there was nothing
+    to back up (fresh install).  Raises ValueError for an unusable source and
+    OSError when the destination cannot be written.
+    """
+    source = source or find_base_config()
+    if not source:
+        raise ValueError("no base rc.xml found; looked in %s"
+                         % ", ".join(BASE_CONFIG_CANDIDATES))
+    read_base_config(source)  # validate before touching anything
+
+    if os.path.exists(dest) and os.path.samefile(source, dest):
+        raise ValueError("%s is already that base config" % dest)
+
+    backup_path = None
+    if backup and os.path.exists(dest):
+        backup_path = dest + ".bak"
+        shutil.copy2(dest, backup_path)
+
+    with open(source, "rb") as fh:
+        raw = fh.read()
+    if provenance:
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text = None  # keep the bytes as they are rather than lose them
+        if text is not None:
+            note = base_config_provenance(source, backup_path)
+            raw = _prepend_comment(text, note).encode("utf-8")
+
+    directory = os.path.dirname(os.path.abspath(dest))
+    os.makedirs(directory, exist_ok=True)
+    tmp = dest + ".tmp-%d" % os.getpid()
+    with open(tmp, "wb") as fh:
+        fh.write(raw)
+    mode = os.stat(dest).st_mode & 0o7777 if os.path.exists(dest) else 0o644
+    os.chmod(tmp, mode)
+    os.replace(tmp, dest)
+    return source, backup_path
 
 
 def _pretty(el, indent, unit):

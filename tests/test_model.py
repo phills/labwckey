@@ -237,5 +237,134 @@ class KeyTest(unittest.TestCase):
                          keys.normalise_for_compare("W-f"))
 
 
+BASE = """\
+<labwc_config>
+  <theme>
+    <name>Clearlooks-3.4</name>
+  </theme>
+  <keyboard>
+    <default />
+    <keybind key="W-Return">
+      <action name="Execute" command="foot" />
+    </keybind>
+  </keyboard>
+</labwc_config>
+"""
+
+
+class BaseConfigTest(unittest.TestCase):
+    """install_base_config(): copy labwc's shipped config, keeping a backup."""
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+        self.source = os.path.join(self.tmpdir, "rc.xml.all")
+        with open(self.source, "w", encoding="utf-8") as fh:
+            fh.write(BASE)
+        self.dest = os.path.join(self.tmpdir, "config", "labwc", "rc.xml")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmpdir)
+
+    def install(self, **kwargs):
+        from labwckey.model import install_base_config
+
+        return install_base_config(self.dest, self.source, **kwargs)
+
+    def read(self, path):
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_creates_the_directory_and_copies_the_whole_file(self):
+        used, backup = self.install()
+        self.assertEqual(used, self.source)
+        self.assertIsNone(backup)
+        text = self.read(self.dest)
+        self.assertIn("<theme>", text)
+        self.assertIn('key="W-Return"', text)
+
+    def test_keeps_the_old_file_as_bak(self):
+        os.makedirs(os.path.dirname(self.dest))
+        old = "<labwc_config><keyboard/></labwc_config>\n"
+        with open(self.dest, "w", encoding="utf-8") as fh:
+            fh.write(old)
+        _used, backup = self.install()
+        self.assertEqual(backup, self.dest + ".bak")
+        self.assertEqual(self.read(self.dest + ".bak"), old)
+        self.assertIn('key="W-Return"', self.read(self.dest))
+
+    def test_provenance_records_the_source_and_labwc_version(self):
+        from labwckey import model
+
+        os.makedirs(os.path.dirname(self.dest))
+        with open(self.dest, "w", encoding="utf-8") as fh:
+            fh.write(BASE)
+        self.install()
+        note = model.read_provenance(self.dest)
+        self.assertIsNotNone(note)
+        self.assertIn("Base config copied by labwckey", note)
+        self.assertIn(self.source, note)
+        self.assertIn("labwc:", note)
+        self.assertIn("rc.xml.bak", note)
+
+    def test_provenance_can_be_left_out(self):
+        from labwckey import model
+
+        self.install(provenance=False)
+        self.assertEqual(self.read(self.dest), BASE)
+        self.assertIsNone(model.read_provenance(self.dest))
+
+    def test_provenance_follows_the_xml_declaration(self):
+        from labwckey import model
+
+        decl = '<?xml version="1.0" encoding="UTF-8"?>\n'
+        with open(self.source, "w", encoding="utf-8") as fh:
+            fh.write(decl + BASE)
+        self.install()
+        text = self.read(self.dest)
+        self.assertTrue(text.startswith(decl))
+        self.assertTrue(text[len(decl):].startswith("<!--"))
+        self.assertIn("W-Return", text)
+
+    def test_a_copied_base_still_round_trips_byte_for_byte(self):
+        from labwckey.model import Config
+
+        self.install(provenance=False)
+        text = self.read(self.dest)
+        self.assertEqual(Config().load(self.dest).to_xml_string(), text)
+
+    def test_rejects_a_file_without_a_keyboard_section(self):
+        bad = os.path.join(self.tmpdir, "bad.xml")
+        with open(bad, "w", encoding="utf-8") as fh:
+            fh.write("<labwc_config><theme/></labwc_config>")
+        with self.assertRaises(ValueError):
+            from labwckey.model import install_base_config
+
+            install_base_config(self.dest, bad)
+        self.assertFalse(os.path.exists(self.dest))
+
+    def test_rejects_a_broken_source(self):
+        from labwckey.model import install_base_config
+
+        with self.assertRaises(ValueError):
+            install_base_config(self.dest, os.path.join(self.tmpdir, "absent.xml"))
+
+    def test_refuses_to_copy_a_file_onto_itself(self):
+        from labwckey.model import install_base_config
+
+        os.makedirs(os.path.dirname(self.dest))
+        with open(self.dest, "w", encoding="utf-8") as fh:
+            fh.write(BASE)
+        with self.assertRaises(ValueError):
+            install_base_config(self.dest, self.dest)
+
+    def test_candidates_are_real_files_in_preference_order(self):
+        from labwckey import model
+
+        found = model.base_config_candidates()
+        for path in found:
+            self.assertTrue(os.path.isfile(path), path)
+        self.assertEqual(found, [p for p in model.BASE_CONFIG_CANDIDATES if p in found])
+
+
 if __name__ == "__main__":
     unittest.main()

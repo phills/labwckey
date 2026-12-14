@@ -19,7 +19,11 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 from . import keys
 from .actions_gen import ACTION_NAMES, ACTIONS
 from .defaults import DEFAULT_KEYBINDS
-from .model import Action, Comment, Config, Keybind, RawNode
+from .model import (
+    BASE_CONFIG_CANDIDATES, Action, Comment, Config, Keybind, RawNode,
+    base_config_candidates, install_base_config, read_base_config,
+    read_provenance,
+)
 
 APP_NAME = "labwc Keybinds"
 COL_ITEM, COL_LABEL, COL_TEXT, COL_SUMMARY, COL_BADGE = range(5)
@@ -552,6 +556,7 @@ class App:
         menu = Gtk.Menu()
         for label, callback in (
             ("_Revert to saved file", self.revert),
+            ("Use the labwc _base config…", self.copy_base_config),
             ("_Reload labwc", lambda *a: self.reload_compositor()),
             ("Show l_abwc built-in defaults", self.show_defaults),
             ("Keybind syntax _reference", self.show_reference),
@@ -977,6 +982,89 @@ class App:
         self.keybind_editor.doc = self.config.doc
         self.current = None
         self.refresh(keep_selection=False)
+
+    # -- base config ---------------------------------------------------------------
+    def copy_base_config(self):
+        """Offer the configs labwc ships and replace rc.xml with the chosen one."""
+        sources = base_config_candidates()
+        if not sources:
+            self._error("No base config found",
+                        "labwc does not ship a base rc.xml on this system. "
+                        "Looked in:\n\n" + "\n".join(BASE_CONFIG_CANDIDATES))
+            return
+
+        dialog = Gtk.Dialog(title="Use the labwc base config",
+                            transient_for=self.window, modal=True)
+        dialog.add_buttons("_Cancel", Gtk.ResponseType.CANCEL,
+                           "_Replace", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        dialog.set_default_size(640, -1)
+        area = dialog.get_content_area()
+        area.set_spacing(8)
+        area.set_border_width(12)
+
+        intro = Gtk.Label(xalign=0, wrap=True)
+        intro.set_text(
+            "Replace %s with a copy of the config shipped by labwc.\n"
+            "Your current file is kept as %s.bak first."
+            % (self._pretty_path(), os.path.basename(self.path)))
+        area.pack_start(intro, False, False, 0)
+
+        self._base_radios = {}
+        group = None
+        for source in sources:
+            try:
+                detail = "%d keybinds" % len(read_base_config(source).keybinds)
+            except ValueError as exc:
+                detail = "unusable: %s" % exc
+            radio = Gtk.RadioButton.new_with_label_from_widget(
+                group, "%s\n    %s" % (source, detail))
+            if group is None:
+                group = radio
+            radio.set_active(source == sources[0])
+            self._base_radios[radio] = source
+            area.pack_start(radio, False, False, 0)
+
+        warning = Gtk.Label(xalign=0, wrap=True)
+        warning.set_text(
+            "Unlike a normal save this replaces the whole file - theme, core, "
+            "mouse and every keybind - and reloads labwc. Unsaved edits in the "
+            "editor are discarded%s."
+            % (" (you have unsaved changes)" if self.config.dirty else ""))
+        area.pack_start(warning, False, False, 0)
+
+        dialog.show_all()
+        response = dialog.run()
+        chosen = next((src for radio, src in self._base_radios.items()
+                       if radio.get_active()), None)
+        dialog.destroy()
+        if response == Gtk.ResponseType.OK and chosen:
+            self._apply_base_config(chosen)
+
+    def _apply_base_config(self, source):
+        """Copy `source` over rc.xml, keep a backup, reload it into the view."""
+        try:
+            used, backup = install_base_config(self.path, source=source)
+        except (ValueError, OSError) as exc:
+            self._error("Could not copy the base config", str(exc))
+            return False
+        try:
+            self.config = Config().load(self.path)
+        except Exception as exc:
+            self._error("Copied, but the file does not parse", str(exc))
+            return False
+        self.keybind_editor.doc = self.config.doc
+        self.current = None
+        self.refresh(keep_selection=False)
+        message = "Copied %s" % used
+        if backup:
+            message += " · previous file kept as %s" % os.path.basename(backup)
+        if self.auto_reload:
+            _ok, detail = self.config.reconfigure()
+            message += " · " + detail
+        self._update_status()  # reset first: it overwrites the status label
+        self.status_label.set_text(message)
+        return True
 
     # -- dialogs ------------------------------------------------------------------
     def show_defaults(self):

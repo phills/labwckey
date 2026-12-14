@@ -75,8 +75,11 @@ PYTHONPATH=src python3 -m labwckey
 ```bash
 labwckey                 # edit ~/.config/labwc/rc.xml
 labwckey ~/other/rc.xml  # edit a specific file
+labwckey -h              # help, with provenance (versions, credits, paths)
 labwckey --list          # print the keybinds
 labwckey --check         # exit non-zero if anything would be ignored
+labwckey --show-base     # show the base rc.xml files labwc ships
+labwckey --copy-base     # replace rc.xml with the base config (backed up)
 ```
 
 | Shortcut | Action |
@@ -89,6 +92,43 @@ labwckey --check         # exit non-zero if anything would be ignored
 Saving writes `rc.xml.bak` (the previous file) and then asks labwc to
 reconfigure. If the editor was started outside the labwc session it falls back
 to `SIGHUP` on the running compositor.
+
+### Start again from the base config
+
+labwc's package ships example configs in `/usr/share/doc/labwc/`: `rc.xml.all`
+is the fully commented reference (16 keybinds) and `rc.xml` is a short example
+(2 keybinds). When a config is beyond repair, *Use the labwc base config…* in
+the menu button — or:
+
+```bash
+labwckey --show-base     # * marks the one --copy-base would pick
+labwckey --copy-base     # copy it over ~/.config/labwc/rc.xml
+labwckey --copy-base --from /usr/share/doc/labwc/rc.xml   # pick the other
+```
+
+The old file is kept as `rc.xml.bak` first, `~/.config/labwc/` is created if it
+does not exist, the copy is written atomically, and labwc is asked to reload
+(`--no-reload` skips that).
+
+A copied file records where it came from in a comment after the XML
+declaration — provenance that survives later edits, since the editor only
+rewrites `<keyboard>`:
+
+```xml
+<!--
+  Base config copied by labwckey 0.1.0 on 2026-12-14T14:21:10-0500
+  Source: /usr/share/doc/labwc/rc.xml.all
+  labwc: labwc 0.20.3
+  Previous file kept as: /home/pls/.config/labwc/rc.xml.bak
+-->
+```
+
+`--no-provenance` writes the file byte-for-byte as shipped. `labwckey -h` and
+`labwckey --show-base` print that provenance back, along with the labwc and
+labwckey versions.
+
+Unlike a normal save this replaces the **whole** file — theme, core, mouse and
+all — which is why the GUI confirms it first and names the backup.
 
 ### Keyboard-level settings
 

@@ -86,6 +86,76 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("cannot read", err)
 
+    def test_copy_base_replaces_the_file_and_keeps_a_backup(self):
+        source = os.path.join(self.tmpdir, "rc.xml.all")
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write('<labwc_config><keyboard>'
+                     '<keybind key="W-q"><action name="Close" /></keybind>'
+                     '</keyboard></labwc_config>\n')
+        dest = self.write(GOOD)
+        code, out, _err = self.run_cli(dest, "--copy-base", "--from", source,
+                                       "--no-reload")
+        self.assertEqual(code, 0)
+        self.assertIn("Previous file kept as %s.bak" % dest, out)
+        self.assertIn("1 keybinds", out)
+        self.assertTrue(os.path.exists(dest + ".bak"))
+        with open(dest, encoding="utf-8") as fh:
+            copied = fh.read()
+        self.assertIn('key="W-q"', copied)
+        self.assertIn("Base config copied by labwckey", copied)
+
+    def test_copy_base_works_when_the_file_does_not_exist_yet(self):
+        source = os.path.join(self.tmpdir, "rc.xml.all")
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write(GOOD)
+        dest = os.path.join(self.tmpdir, "fresh", "labwc", "rc.xml")
+        code, out, _err = self.run_cli(dest, "--copy-base", "--from", source,
+                                       "--no-reload")
+        self.assertEqual(code, 0)
+        self.assertIn("nothing to back up", out)
+        self.assertTrue(os.path.isfile(dest))
+
+    def test_copy_base_no_provenance(self):
+        source = os.path.join(self.tmpdir, "rc.xml.all")
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write(GOOD)
+        dest = self.write(GOOD)
+        code, _out, _err = self.run_cli(dest, "--copy-base", "--from", source,
+                                       "--no-reload", "--no-provenance")
+        self.assertEqual(code, 0)
+        with open(dest, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), GOOD)
+
+    def test_copy_base_reports_a_missing_source(self):
+        dest = self.write(GOOD)
+        code, _out, err = self.run_cli(dest, "--copy-base", "--from",
+                                       os.path.join(self.tmpdir, "nope.xml"),
+                                       "--no-reload")
+        self.assertEqual(code, 2)
+        self.assertIn("labwckey:", err)
+
+    def test_show_base_lists_the_installed_configs(self):
+        code, out, _err = self.run_cli("--show-base")
+        self.assertIn(code, (0, 1))
+        self.assertIn("rc.xml", out)
+        self.assertIn("labwc", out)
+
+    def test_help_carries_provenance_and_the_new_flags(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit) as caught:
+                main(["-h"])
+        self.assertEqual(caught.exception.code, 0)
+        text = out.getvalue()
+        self.assertIn("-h, --help", text)
+        self.assertIn("provenance:", text)
+        self.assertIn("labwckey", text)
+        self.assertIn("obkey", text)
+        self.assertIn("MIT", text)
+        self.assertIn("--copy-base", text)
+        self.assertIn("--show-base", text)
+        self.assertIn("--from", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,5 +17,14 @@
 - Surgical save: only `<keyboard>` is rewritten, the rest of rc.xml is spliced
   through untouched; atomic write with `rc.xml.bak`; reload via
   `labwc --reconfigure` with a `SIGHUP` fallback.
-- CLI: `--list`, `--check`, `--version`.
+- Copy labwc's shipped base config over `rc.xml`: `--copy-base` / *Use the
+  labwc base config…* in the GUI. Keeps the old file as `rc.xml.bak`, creates
+  `~/.config/labwc` when missing, writes atomically, reloads labwc, and adds a
+  provenance comment (source, labwc version, labwckey version, timestamp,
+  backup path) that later saves preserve. `--show-base`, `--from`,
+  `--no-reload` and `--no-provenance` tune it.
+- CLI: `--list`, `--check`, `--show-base`, `--copy-base`, `--version`, and
+  `-h`/`--help` with a provenance block (version, credits, labwc version,
+  base-config candidates, config path, and where the current file was copied
+  from).
 - AUR packaging for `labwckey` and `labwckey-git`.
