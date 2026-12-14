@@ -18,7 +18,10 @@ This module converts between that syntax, GTK accelerators (used for the pretty
 
 import gi
 
+# Pin both namespaces: without this, the local `from gi.repository import Gtk`
+# in label_of() pulls in GTK 4 and its Gdk 4.0 clashes with the 3.0 loaded here.
 gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk  # noqa: E402
 
 import re  # noqa: E402
