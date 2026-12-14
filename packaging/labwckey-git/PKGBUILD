@@ -1,6 +1,6 @@
 # Maintainer: labwckey contributors
 pkgname=labwckey-git
-pkgver=0.1.0
+pkgver=0.1.0.r0.g2f4b628
 pkgrel=1
 pkgdesc="Graphical keybind editor for the labwc Wayland compositor (git)"
 arch=('any')
@@ -9,7 +9,6 @@ license=('MIT')
 depends=('python' 'python-gobject' 'gtk3')
 makedepends=('git' 'python-build' 'python-installer' 'python-wheel' 'python-setuptools')
 optdepends=('labwc: reload the compositor after saving')
-checkdepends=('xvfb-run')
 provides=('labwckey')
 conflicts=('labwckey')
 source=("$pkgname::git+$url.git")

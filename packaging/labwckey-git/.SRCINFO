@@ -1,0 +1,22 @@
+pkgbase = labwckey-git
+	pkgdesc = Graphical keybind editor for the labwc Wayland compositor (git)
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/phills/labwckey
+	arch = any
+	license = MIT
+	makedepends = git
+	makedepends = python-build
+	makedepends = python-installer
+	makedepends = python-wheel
+	makedepends = python-setuptools
+	depends = python
+	depends = python-gobject
+	depends = gtk3
+	optdepends = labwc: reload the compositor after saving
+	provides = labwckey
+	conflicts = labwckey
+	source = labwckey-git::git+https://github.com/phills/labwckey.git
+	sha256sums = SKIP
+
+pkgname = labwckey-git

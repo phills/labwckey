@@ -5,7 +5,13 @@ build/
 dist/
 .pytest_cache/
 *.bak-*
+
+# makepkg working directories and artefacts
+packaging/*/src/
+packaging/*/pkg/
+packaging/*/*.pkg.tar.*
 PKGBUILD.orig
-pkg/
-*.tar.gz
-!docs/*.png
+
+# makepkg downloads / checkouts of the sources themselves
+packaging/*/*.tar.gz
+packaging/*/labwckey*/
